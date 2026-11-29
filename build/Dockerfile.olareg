@@ -28,9 +28,14 @@ WORKDIR /src
 
 FROM golang AS build
 COPY go.mod go.sum /src/
-RUN go mod download
+ARG TARGETOS
+ARG TARGETARCH
+ARG TARGETVARIANT
+RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${TARGETVARIANT#v} GOAMD64=${TARGETVARIANT} \
+    go mod download
 COPY . /src/
-RUN make bin/olareg
+RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${TARGETVARIANT#v} GOAMD64=${TARGETVARIANT} \
+    make bin/olareg
 USER appuser
 CMD [ "bin/olareg" ]
 
