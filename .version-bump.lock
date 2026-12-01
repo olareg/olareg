@@ -5,7 +5,7 @@
 {"name":"gha-alpine-digest","key":"docker.io/library/alpine:3.24.4","version":"sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"}
 {"name":"gha-alpine-tag-base","key":"docker.io/library/alpine","version":"3"}
 {"name":"gha-alpine-tag-comment","key":"docker.io/library/alpine","version":"3.24.4"}
-{"name":"gha-cosign-version","key":"https://github.com/sigstore/cosign.git","version":"v3.1.5"}
+{"name":"gha-cosign-version","key":"https://github.com/sigstore/cosign.git","version":"v3.1.6"}
 {"name":"gha-golang-matrix","key":"golang-matrix","version":"[\"1.26\", \"1.27\"]"}
 {"name":"gha-golang-release","key":"golang-latest","version":"1.27"}
 {"name":"gha-syft-version","key":"docker.io/anchore/syft","version":"v1.57.2"}
@@ -17,9 +17,9 @@
 {"name":"gha-uses-commit","key":"https://github.com/docker/build-push-action.git:v7.4.0","version":"c3c9e263c25d99ce0380d002d59b67737d91b0dc"}
 {"name":"gha-uses-commit","key":"https://github.com/docker/login-action.git:v4.8.0","version":"8aa5831fb8d48d8f76594c7ddde61ae58019f550"}
 {"name":"gha-uses-commit","key":"https://github.com/docker/setup-buildx-action.git:v4.4.1","version":"f87e5991a6d7451dcb8d9637bfbc97413f497069"}
-{"name":"gha-uses-commit","key":"https://github.com/regclient/actions.git:main","version":"dd58ad94f76adb73d8ac1bf75ed25f01545d5b32"}
+{"name":"gha-uses-commit","key":"https://github.com/regclient/actions.git:main","version":"1516fd3e2a1a415d6617e139f0b07a490db3bd9c"}
 {"name":"gha-uses-commit","key":"https://github.com/sigstore/cosign-installer.git:v4.1.4","version":"881c63bd87e38389154debd8331404ce7ca8a3ab"}
-{"name":"gha-uses-commit","key":"https://github.com/softprops/action-gh-release.git:v3.0.4","version":"8a0cd651e5b2365bd640854a3fa5dfc70e4875f3"}
+{"name":"gha-uses-commit","key":"https://github.com/softprops/action-gh-release.git:v3.0.5","version":"88b783939ccdbabad21b9a37510aed7fad5f2e60"}
 {"name":"gha-uses-semver","key":"https://github.com/actions/checkout.git","version":"v7.0.1"}
 {"name":"gha-uses-semver","key":"https://github.com/actions/setup-go.git","version":"v7.1.0"}
 {"name":"gha-uses-semver","key":"https://github.com/actions/stale.git","version":"v11.0.0"}
@@ -29,7 +29,7 @@
 {"name":"gha-uses-semver","key":"https://github.com/docker/login-action.git","version":"v4.8.0"}
 {"name":"gha-uses-semver","key":"https://github.com/docker/setup-buildx-action.git","version":"v4.4.1"}
 {"name":"gha-uses-semver","key":"https://github.com/sigstore/cosign-installer.git","version":"v4.1.4"}
-{"name":"gha-uses-semver","key":"https://github.com/softprops/action-gh-release.git","version":"v3.0.4"}
+{"name":"gha-uses-semver","key":"https://github.com/softprops/action-gh-release.git","version":"v3.0.5"}
 {"name":"go-mod-golang-release","key":"golang-oldest","version":"1.26.0"}
 {"name":"makefile-go-vulncheck","key":"https://go.googlesource.com/vuln.git","version":"v1.10.0"}
 {"name":"makefile-gofumpt","key":"https://github.com/mvdan/gofumpt.git","version":"v0.12.0"}
