@@ -139,7 +139,7 @@ jobs:
       if: github.event_name != 'pull_request' && github.repository_owner == 'olareg'
       uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       with:
-        cosign-release: "v3.1.5"
+        cosign-release: "v3.1.6"
     
     - name: Install syft
       if: github.event_name != 'pull_request' && github.repository_owner == 'olareg'
@@ -150,7 +150,7 @@ jobs:
     
     # Use regctl to modify olareg images to improve reproducibility
     - name: Install regctl
-      uses: regclient/actions/regctl-installer@dd58ad94f76adb73d8ac1bf75ed25f01545d5b32 # main
+      uses: regclient/actions/regctl-installer@1516fd3e2a1a415d6617e139f0b07a490db3bd9c # main
       if: github.event_name != 'pull_request' && github.repository_owner == 'olareg'
 
     - name: Mutate
