@@ -154,3 +154,29 @@ jobs:
         name: binaries
         path: ./artifacts/
         retention-days: 30
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    env:
+      RELEASE_GO_VER: "1.27"
+
+    steps:
+    - name: Check out code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        fetch-tags: true
+
+    - name: "Set up Go ${{ env.RELEASE_GO_VER }}"
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version: "${{ env.RELEASE_GO_VER }}"
+        check-latest: true
+      id: go
+
+    - name: Test
+      run: make test
+
+    - name: Build
+      run: make binaries

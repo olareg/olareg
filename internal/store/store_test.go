@@ -19,6 +19,7 @@ import (
 	"errors"
 	"io"
 	"math/rand"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -69,13 +70,13 @@ func TestStore(t *testing.T) {
 		t.Fatalf("failed to compute blob digest: %v", err)
 	}
 	tempDirExisting := t.TempDir()
-	err = copy.Copy(tempDirExisting, "./../../testdata")
+	err = copy.Copy(tempDirExisting, filepath.FromSlash("./../../testdata"))
 	if err != nil {
 		t.Errorf("failed to copy testdata to tempDir: %v", err)
 		return
 	}
 	tempDirRO := t.TempDir()
-	err = copy.Copy(tempDirRO, "./../../testdata")
+	err = copy.Copy(tempDirRO, filepath.FromSlash("./../../testdata"))
 	if err != nil {
 		t.Errorf("failed to copy testdata to tempDir: %v", err)
 		return
@@ -206,6 +207,7 @@ func TestStore(t *testing.T) {
 			}
 			rdr := bc.Reader()
 			readBytes, err := io.ReadAll(rdr)
+			_ = rdr.Close()
 			if err != nil {
 				t.Errorf("failed to read back bytes: %v", err)
 			}

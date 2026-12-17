@@ -29,6 +29,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -62,12 +63,12 @@ func TestServer(t *testing.T) {
 	corruptTag := "v2"
 	warningMsg := "test warning message"
 	tempDir := t.TempDir()
-	err = copy.Copy(tempDir+"/"+existingRepo, "./testdata/"+existingRepo)
+	err = copy.Copy(filepath.Join(tempDir, existingRepo), filepath.Join(".", "testdata", existingRepo))
 	if err != nil {
 		t.Errorf("failed to copy %s to tempDir: %v", existingRepo, err)
 		return
 	}
-	err = copy.Copy(tempDir+"/"+corruptRepo, "./testdata/"+corruptRepo)
+	err = copy.Copy(filepath.Join(tempDir, corruptRepo), filepath.Join(".", "testdata", corruptRepo))
 	if err != nil {
 		t.Errorf("failed to copy %s to tempDir: %v", corruptRepo, err)
 		return

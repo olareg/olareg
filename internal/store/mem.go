@@ -423,13 +423,13 @@ func (mru *memRepoUpload) Cancel() error {
 }
 
 // Reader returns a new reader from the uploaded buffer.
-func (mru *memRepoUpload) Reader() io.Reader {
+func (mru *memRepoUpload) Reader() io.ReadCloser {
 	mru.mu.Lock()
 	defer mru.mu.Unlock()
 	if mru.buffer == nil {
 		return nil
 	}
-	return bytes.NewBuffer(mru.buffer.Bytes())
+	return types.BytesReadCloser{Reader: bytes.NewReader(mru.buffer.Bytes())}
 }
 
 // Save is used to save an upload to a CAS digest.
