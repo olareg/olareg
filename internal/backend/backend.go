@@ -985,7 +985,12 @@ func (r *Repo) UploadSave(sessionID string, d digest.Digest) error {
 		}
 		dComp, err = d.Algorithm().FromReader(rdr)
 		if err != nil {
+			_ = rdr.Close()
 			return fmt.Errorf("failed recomputing digest of blob: %w", err)
+		}
+		err = rdr.Close()
+		if err != nil {
+			return fmt.Errorf("failed to close reader when recomputing digest: %w", err)
 		}
 		if d.Equal(dComp) {
 			r.mu.Lock()

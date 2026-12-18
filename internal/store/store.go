@@ -128,7 +128,7 @@ type BlobCreator interface {
 	io.Writer
 	// Reader returns a reader from the start of the blob.
 	// The reader should always be fully consumed before calling Write again.
-	Reader() io.Reader
+	Reader() io.ReadCloser
 	// Save is used to store the blob to a given digest value.
 	// The store is not required to verify this value.
 	Save(digest.Digest) error

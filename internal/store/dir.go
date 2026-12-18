@@ -87,7 +87,7 @@ func (d *dir) RepoGet(repo string) (Repo, error) {
 		return nil, fmt.Errorf("repo %s must be a relative path%.0w", repo, types.ErrRepoNotAllowed)
 	}
 	dr := dirRepo{
-		path: filepath.Join(d.root, repo),
+		path: filepath.Join(d.root, filepath.FromSlash(repo)),
 		name: repo,
 		d:    d,
 		log:  d.log,
@@ -114,8 +114,8 @@ func (d *dir) Close() error {
 func (dr *dirRepo) IndexGet() (types.LayoutIndex, error) {
 	// verify the layout file
 	dr.mu.Lock()
+	defer dr.mu.Unlock()
 	err := dr.layoutVerify()
-	dr.mu.Unlock()
 	if err != nil && !errors.Is(err, types.ErrNotFound) {
 		return types.LayoutIndex{}, err
 	}
@@ -161,10 +161,15 @@ func (dr *dirRepo) IndexSet(li types.LayoutIndex) error {
 		dr.log.Debug("dirRepo index temp file create filed", "repo", dr.name, "err", err)
 		return err
 	}
-	defer fh.Close()
 	err = json.NewEncoder(fh).Encode(li)
 	if err != nil {
+		_ = fh.Close()
 		//#nosec G703 repo path has been cleaned
+		_ = os.Remove(fh.Name())
+		return err
+	}
+	err = fh.Close()
+	if err != nil {
 		_ = os.Remove(fh.Name())
 		return err
 	}
@@ -619,7 +624,7 @@ func (dru *dirRepoUpload) Write(p []byte) (n int, err error) {
 
 // Reader returns a reader from the start of the blob.
 // The reader should always be fully consumed before calling Write again.
-func (dru *dirRepoUpload) Reader() io.Reader {
+func (dru *dirRepoUpload) Reader() io.ReadCloser {
 	dru.mu.Lock()
 	defer dru.mu.Unlock()
 	if dru.tempName == "" {
