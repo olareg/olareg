@@ -1,5 +1,43 @@
 # Release Notes
 
+## Release v0.3.0-rc1
+
+Breaking:
+
+- methods were moved from `types.Index` to `types.LayoutIndex`. ([PR 272][pr-272])
+- `olareg.New` now returns an error. ([PR 277][pr-277])
+
+Features:
+
+- Include creation timestamp in index.json. ([PR 267][pr-267])
+- Support SOURCE_DATE_EPOC for timestamps  in index.json. ([PR 270][pr-270])
+- Add tag history tracking. ([PR 272][pr-272])
+- Refactoring handler/store into handler/backend/store. ([PR 277][pr-277])
+- Add tag history endpoint. ([PR 277][pr-277])
+
+Fixes:
+
+- Support ARM and AMD64 variants. ([PR 279][pr-279])
+- Support Windows filesystems. ([PR 282][pr-282])
+
+Other changes:
+
+- Add copyright headers and cleanup project scripts. ([PR 265][pr-265])
+- Upgrade osv-scanner to v2. ([PR 269][pr-269])
+
+Contributors:
+
+- @sudo-bmitch
+
+[pr-265]: https://github.com/olareg/olareg/pull/265
+[pr-267]: https://github.com/olareg/olareg/pull/267
+[pr-269]: https://github.com/olareg/olareg/pull/269
+[pr-270]: https://github.com/olareg/olareg/pull/270
+[pr-272]: https://github.com/olareg/olareg/pull/272
+[pr-277]: https://github.com/olareg/olareg/pull/277
+[pr-279]: https://github.com/olareg/olareg/pull/279
+[pr-282]: https://github.com/olareg/olareg/pull/282
+
 ## Release v0.2.2
 
 Features:
