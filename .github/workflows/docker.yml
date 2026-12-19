@@ -44,7 +44,7 @@ jobs:
 
     env:
       ALPINE_NAME: "alpine:3"
-      ALPINE_DIGEST: "sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc" # 3.25.0
+      ALPINE_DIGEST: "sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e" # 3.25.1
 
     steps:
     - name: Check out code
@@ -139,14 +139,14 @@ jobs:
       if: github.event_name != 'pull_request' && github.repository_owner == 'olareg'
       uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       with:
-        cosign-release: "v3.1.6"
+        cosign-release: "v3.1.7"
     
     - name: Install syft
       if: github.event_name != 'pull_request' && github.repository_owner == 'olareg'
       uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
       id: syft
       with:
-        syft-version: "v1.57.2"
+        syft-version: "v1.58.0"
     
     # Use regctl to modify olareg images to improve reproducibility
     - name: Install regctl

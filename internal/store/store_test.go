@@ -451,7 +451,7 @@ func TestStore(t *testing.T) {
 				}
 			}
 			// run a GC with cutoff set to now
-			err = r.GC(time.Now(), keepBlobs)
+			err = r.GC(time.Now().Add(time.Second+5), keepBlobs)
 			if err != nil {
 				t.Errorf("failed to GC: %v", err)
 			}
@@ -493,7 +493,7 @@ func TestStore(t *testing.T) {
 				keepBlobs[step.Desc.Digest] = true
 			}
 			// run another GC
-			err = r.GC(time.Now(), keepBlobs)
+			err = r.GC(time.Now().Add(time.Second+5), keepBlobs)
 			if err != nil {
 				t.Errorf("failed to GC: %v", err)
 			}
