@@ -656,6 +656,8 @@ func (r *Repo) ManifestPut(b []byte, mediaType string, dig digest.Digest, tags [
 			return types.Descriptor{}, nil, digest.Digest{}, fmt.Errorf("invalid tag value: %s%.0w", tag, types.ErrUnsupported)
 		}
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	// validate the manifest body (media type and descriptors)
 	if err := r.manifestVerify(b, mediaType); err != nil {
 		return types.Descriptor{}, nil, digest.Digest{}, err
@@ -665,8 +667,6 @@ func (r *Repo) ManifestPut(b []byte, mediaType string, dig digest.Digest, tags [
 	if err != nil {
 		return types.Descriptor{}, nil, digest.Digest{}, fmt.Errorf("failed to put manifest in blob store: %w", err)
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.mod = time.Now()
 	// add entry to manifests
 	desc := types.Descriptor{
@@ -875,7 +875,9 @@ func (r *Repo) UploadCreate(opts ...BlobOpt) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		r.mu.Lock()
 		r.mod = time.Now()
+		r.mu.Unlock()
 		return "", nil
 	}
 	// if a reader was passed, create the blob directly
@@ -903,7 +905,9 @@ func (r *Repo) UploadCreate(opts ...BlobOpt) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		r.mu.Lock()
 		r.mod = time.Now()
+		r.mu.Unlock()
 		return "", nil
 	}
 	r.mu.Lock()

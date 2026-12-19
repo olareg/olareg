@@ -22,6 +22,7 @@ import (
 	"math/rand"
 	"os"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -188,6 +189,7 @@ func TestBackend(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
+			var wg sync.WaitGroup // use a wait group for concurrency to test for data races
 			start := time.Now().UTC()
 			tc.conf.SetDefaults()
 			b, err := New(tc.conf)
@@ -214,163 +216,183 @@ func TestBackend(t *testing.T) {
 			}
 			// push blobs to repo1
 			for step := range gen1.WalkBlobs() {
-				session, err := r1.UploadCreate()
-				if err != nil {
-					t.Errorf("failed to create an upload session: %v", err)
-					continue
-				}
-				err = r1.UploadReadFrom(session, bytes.NewReader(step.Bytes), 0)
-				if err != nil {
-					t.Errorf("failed to upload to session: %v", err)
-					continue
-				}
-				us, err := r1.UploadStatus(session)
-				if err != nil {
-					t.Errorf("upload status failed: %v", err)
-				}
-				if us.Size != int64(len(step.Bytes)) {
-					t.Errorf("upload status size expected %d, received %d", len(step.Bytes), us.Size)
-				}
-				err = r1.UploadSave(session, step.Desc.Digest)
-				if err != nil {
-					t.Errorf("failed to save session: %v", err)
-				}
-			}
-			// push manifests to repo1
-			for step := range gen1.WalkManifests() {
-				desc, procTags, subjDig, err := r1.ManifestPut(step.Bytes, step.Desc.MediaType, step.Desc.Digest, step.Tags)
-				if err != nil {
-					t.Errorf("failed to put manifest: %v", err)
-					continue
-				}
-				if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
-					t.Errorf("manifest put descriptor expected %v, received %v", step.Desc, desc)
-				}
-				if !slices.Equal(step.Tags, procTags) {
-					t.Errorf("manifest put processed tags expected %v, received %v", step.Tags, procTags)
-				}
-				expSubj, _, err := types.ManifestReferrerDescriptor(step.Bytes, step.Desc)
-				if err == nil {
-					if !subjDig.Equal(expSubj.Digest) {
-						t.Errorf("expected subject %s, received %s", expSubj.Digest.String(), subjDig.String())
+				wg.Go(func() {
+					session, err := r1.UploadCreate()
+					if err != nil {
+						t.Errorf("failed to create an upload session: %v", err)
+						return
 					}
-				} else if errors.Is(err, types.ErrNotFound) {
-					if !subjDig.IsZero() {
-						t.Errorf("did not expect a subject digest, received %s", subjDig.String())
+					err = r1.UploadReadFrom(session, bytes.NewReader(step.Bytes), 0)
+					if err != nil {
+						t.Errorf("failed to upload to session: %v", err)
+						return
 					}
-				} else {
-					t.Errorf("failed to parse manifest for subject: %v", err)
-				}
+					us, err := r1.UploadStatus(session)
+					if err != nil {
+						t.Errorf("upload status failed: %v", err)
+					}
+					if us.Size != int64(len(step.Bytes)) {
+						t.Errorf("upload status size expected %d, received %d", len(step.Bytes), us.Size)
+					}
+					err = r1.UploadSave(session, step.Desc.Digest)
+					if err != nil {
+						t.Errorf("failed to save session: %v", err)
+					}
+				})
 			}
 			// push gen1a artifact to repo1
 			for step := range gen1a.WalkBlobs() {
-				session, err := r1.UploadCreate(BlobWithReader(bytes.NewReader(step.Bytes)), BlobWithDigest(step.Desc.Digest))
-				if err != nil {
-					t.Errorf("failed to create an upload session: %v", err)
-					continue
-				}
-				if session != "" {
-					t.Errorf("expected empty session when using BlobWithReader")
-				}
-			}
-			for step := range gen1a.WalkManifests() {
-				desc, procTags, subjDig, err := r1.ManifestPut(step.Bytes, step.Desc.MediaType, step.Desc.Digest, step.Tags)
-				if err != nil {
-					t.Errorf("failed to put manifest: %v", err)
-					continue
-				}
-				if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
-					t.Errorf("manifest put descriptor expected %v, received %v", step.Desc, desc)
-				}
-				if !slices.Equal(step.Tags, procTags) {
-					t.Errorf("manifest put processed tags expected %v, received %v", step.Tags, procTags)
-				}
-				expSubj, _, err := types.ManifestReferrerDescriptor(step.Bytes, step.Desc)
-				if err == nil {
-					if !subjDig.Equal(expSubj.Digest) {
-						t.Errorf("expected subject %s, received %s", expSubj.Digest.String(), subjDig.String())
+				wg.Go(func() {
+					session, err := r1.UploadCreate(BlobWithReader(bytes.NewReader(step.Bytes)), BlobWithDigest(step.Desc.Digest))
+					if err != nil {
+						t.Errorf("failed to create an upload session: %v", err)
+						return
 					}
-				} else if errors.Is(err, types.ErrNotFound) {
-					if !subjDig.IsZero() {
-						t.Errorf("did not expect a subject digest, received %s", subjDig.String())
+					if session != "" {
+						t.Errorf("expected empty session when using BlobWithReader")
 					}
-				} else {
-					t.Errorf("failed to parse manifest for subject: %v", err)
-				}
+				})
 			}
+			wg.Wait()
+			// push manifests to repo1
+			wg.Go(func() {
+				for step := range gen1.WalkManifests() {
+					desc, procTags, subjDig, err := r1.ManifestPut(step.Bytes, step.Desc.MediaType, step.Desc.Digest, step.Tags)
+					if err != nil {
+						t.Errorf("failed to put manifest: %v", err)
+						return
+					}
+					if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
+						t.Errorf("manifest put descriptor expected %v, received %v", step.Desc, desc)
+					}
+					if !slices.Equal(step.Tags, procTags) {
+						t.Errorf("manifest put processed tags expected %v, received %v", step.Tags, procTags)
+					}
+					expSubj, _, err := types.ManifestReferrerDescriptor(step.Bytes, step.Desc)
+					if err == nil {
+						if !subjDig.Equal(expSubj.Digest) {
+							t.Errorf("expected subject %s, received %s", expSubj.Digest.String(), subjDig.String())
+						}
+					} else if errors.Is(err, types.ErrNotFound) {
+						if !subjDig.IsZero() {
+							t.Errorf("did not expect a subject digest, received %s", subjDig.String())
+						}
+					} else {
+						t.Errorf("failed to parse manifest for subject: %v", err)
+					}
+				}
+			})
+			wg.Go(func() {
+				for step := range gen1a.WalkManifests() {
+					desc, procTags, subjDig, err := r1.ManifestPut(step.Bytes, step.Desc.MediaType, step.Desc.Digest, step.Tags)
+					if err != nil {
+						t.Errorf("failed to put manifest: %v", err)
+						continue
+					}
+					if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
+						t.Errorf("manifest put descriptor expected %v, received %v", step.Desc, desc)
+					}
+					if !slices.Equal(step.Tags, procTags) {
+						t.Errorf("manifest put processed tags expected %v, received %v", step.Tags, procTags)
+					}
+					expSubj, _, err := types.ManifestReferrerDescriptor(step.Bytes, step.Desc)
+					if err == nil {
+						if !subjDig.Equal(expSubj.Digest) {
+							t.Errorf("expected subject %s, received %s", expSubj.Digest.String(), subjDig.String())
+						}
+					} else if errors.Is(err, types.ErrNotFound) {
+						if !subjDig.IsZero() {
+							t.Errorf("did not expect a subject digest, received %s", subjDig.String())
+						}
+					} else {
+						t.Errorf("failed to parse manifest for subject: %v", err)
+					}
+				}
+			})
+			wg.Wait()
 			// push blobs to repo2
 			for step := range gen2.WalkBlobs() {
-				session, err := r2.UploadCreate(BlobWithReader(bytes.NewReader(step.Bytes)), BlobWithDigest(step.Desc.Digest))
-				if err != nil {
-					t.Errorf("failed to create an upload session: %v", err)
-					continue
-				}
-				if session != "" {
-					t.Errorf("expected empty session when using BlobWithReader")
-				}
-			}
-			// push manifests to repo2
-			for step := range gen2.WalkManifests() {
-				desc, procTags, subjDig, err := r2.ManifestPut(step.Bytes, step.Desc.MediaType, step.Desc.Digest, step.Tags)
-				if err != nil {
-					t.Errorf("failed to put manifest: %v", err)
-					continue
-				}
-				if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
-					t.Errorf("manifest put descriptor expected %v, received %v", step.Desc, desc)
-				}
-				if !slices.Equal(step.Tags, procTags) {
-					t.Errorf("manifest put processed tags expected %v, received %v", step.Tags, procTags)
-				}
-				expSubj, _, err := types.ManifestReferrerDescriptor(step.Bytes, step.Desc)
-				if err == nil {
-					if !subjDig.Equal(expSubj.Digest) {
-						t.Errorf("expected subject %s, received %s", expSubj.Digest.String(), subjDig.String())
+				wg.Go(func() {
+					session, err := r2.UploadCreate(BlobWithReader(bytes.NewReader(step.Bytes)), BlobWithDigest(step.Desc.Digest))
+					if err != nil {
+						t.Errorf("failed to create an upload session: %v", err)
+						return
 					}
-				} else if errors.Is(err, types.ErrNotFound) {
-					if !subjDig.IsZero() {
-						t.Errorf("did not expect a subject digest, received %s", subjDig.String())
+					if session != "" {
+						t.Errorf("expected empty session when using BlobWithReader")
 					}
-				} else {
-					t.Errorf("failed to parse manifest for subject: %v", err)
-				}
+				})
 			}
 			// push gen2a artifact to repo2
 			for step := range gen2a.WalkBlobs() {
-				session, err := r2.UploadCreate(BlobWithReader(bytes.NewReader(step.Bytes)), BlobWithDigest(step.Desc.Digest))
-				if err != nil {
-					t.Errorf("failed to create an upload session: %v", err)
-					continue
-				}
-				if session != "" {
-					t.Errorf("expected empty session when using BlobWithReader")
-				}
-			}
-			for step := range gen2a.WalkManifests() {
-				desc, procTags, subjDig, err := r2.ManifestPut(step.Bytes, step.Desc.MediaType, step.Desc.Digest, step.Tags)
-				if err != nil {
-					t.Errorf("failed to put manifest: %v", err)
-					continue
-				}
-				if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
-					t.Errorf("manifest put descriptor expected %v, received %v", step.Desc, desc)
-				}
-				if !slices.Equal(step.Tags, procTags) {
-					t.Errorf("manifest put processed tags expected %v, received %v", step.Tags, procTags)
-				}
-				expSubj, _, err := types.ManifestReferrerDescriptor(step.Bytes, step.Desc)
-				if err == nil {
-					if !subjDig.Equal(expSubj.Digest) {
-						t.Errorf("expected subject %s, received %s", expSubj.Digest.String(), subjDig.String())
+				wg.Go(func() {
+					session, err := r2.UploadCreate(BlobWithReader(bytes.NewReader(step.Bytes)), BlobWithDigest(step.Desc.Digest))
+					if err != nil {
+						t.Errorf("failed to create an upload session: %v", err)
+						return
 					}
-				} else if errors.Is(err, types.ErrNotFound) {
-					if !subjDig.IsZero() {
-						t.Errorf("did not expect a subject digest, received %s", subjDig.String())
+					if session != "" {
+						t.Errorf("expected empty session when using BlobWithReader")
 					}
-				} else {
-					t.Errorf("failed to parse manifest for subject: %v", err)
-				}
+				})
 			}
+			wg.Wait()
+			// push manifests to repo2
+			wg.Go(func() {
+				for step := range gen2.WalkManifests() {
+					desc, procTags, subjDig, err := r2.ManifestPut(step.Bytes, step.Desc.MediaType, step.Desc.Digest, step.Tags)
+					if err != nil {
+						t.Errorf("failed to put manifest: %v", err)
+						continue
+					}
+					if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
+						t.Errorf("manifest put descriptor expected %v, received %v", step.Desc, desc)
+					}
+					if !slices.Equal(step.Tags, procTags) {
+						t.Errorf("manifest put processed tags expected %v, received %v", step.Tags, procTags)
+					}
+					expSubj, _, err := types.ManifestReferrerDescriptor(step.Bytes, step.Desc)
+					if err == nil {
+						if !subjDig.Equal(expSubj.Digest) {
+							t.Errorf("expected subject %s, received %s", expSubj.Digest.String(), subjDig.String())
+						}
+					} else if errors.Is(err, types.ErrNotFound) {
+						if !subjDig.IsZero() {
+							t.Errorf("did not expect a subject digest, received %s", subjDig.String())
+						}
+					} else {
+						t.Errorf("failed to parse manifest for subject: %v", err)
+					}
+				}
+			})
+			wg.Go(func() {
+				for step := range gen2a.WalkManifests() {
+					desc, procTags, subjDig, err := r2.ManifestPut(step.Bytes, step.Desc.MediaType, step.Desc.Digest, step.Tags)
+					if err != nil {
+						t.Errorf("failed to put manifest: %v", err)
+						continue
+					}
+					if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
+						t.Errorf("manifest put descriptor expected %v, received %v", step.Desc, desc)
+					}
+					if !slices.Equal(step.Tags, procTags) {
+						t.Errorf("manifest put processed tags expected %v, received %v", step.Tags, procTags)
+					}
+					expSubj, _, err := types.ManifestReferrerDescriptor(step.Bytes, step.Desc)
+					if err == nil {
+						if !subjDig.Equal(expSubj.Digest) {
+							t.Errorf("expected subject %s, received %s", expSubj.Digest.String(), subjDig.String())
+						}
+					} else if errors.Is(err, types.ErrNotFound) {
+						if !subjDig.IsZero() {
+							t.Errorf("did not expect a subject digest, received %s", subjDig.String())
+						}
+					} else {
+						t.Errorf("failed to parse manifest for subject: %v", err)
+					}
+				}
+			})
+			wg.Wait()
 			// blob upload edge cases
 			session1, err := r1.UploadCreate(BlobWithDigest(blobDig))
 			if err != nil {
@@ -451,40 +473,47 @@ func TestBackend(t *testing.T) {
 			if !errors.Is(err, types.ErrNotFound) {
 				t.Errorf("saving blob after cancel, expected: %v, received %v", types.ErrNotFound, err)
 			}
-			rsc, err := r1.BlobGet(blobDig)
-			if err != nil {
-				t.Fatalf("failed to get blob: %v", err)
-			}
-			readBytes, err := io.ReadAll(rsc)
-			if err != nil {
-				t.Errorf("failed to read blob: %v", err)
-			}
-			if !bytes.Equal(readBytes, blobBytes) {
-				t.Errorf("blob bytes mismatch")
-			}
-			err = rsc.Close()
-			if err != nil {
-				t.Errorf("failed to close reader: %v", err)
-			}
-			rsc, err = r1.BlobGet(blobDig512)
-			if err != nil {
-				t.Fatalf("failed to get blob: %v", err)
-			}
-			readBytes, err = io.ReadAll(rsc)
-			if err != nil {
-				t.Errorf("failed to read blob: %v", err)
-			}
-			if !bytes.Equal(readBytes, blobBytes) {
-				t.Errorf("blob bytes mismatch")
-			}
-			err = rsc.Close()
-			if err != nil {
-				t.Errorf("failed to close reader: %v", err)
-			}
-			_, err = r1.BlobGet(wrongDig)
-			if !errors.Is(err, types.ErrNotFound) {
-				t.Errorf("blob get with wrong digest expected %v, received %v", types.ErrNotFound, err)
-			}
+			wg.Go(func() {
+				rsc, err := r1.BlobGet(blobDig)
+				if err != nil {
+					t.Fatalf("failed to get blob: %v", err)
+				}
+				readBytes, err := io.ReadAll(rsc)
+				if err != nil {
+					t.Errorf("failed to read blob: %v", err)
+				}
+				if !bytes.Equal(readBytes, blobBytes) {
+					t.Errorf("blob bytes mismatch")
+				}
+				err = rsc.Close()
+				if err != nil {
+					t.Errorf("failed to close reader: %v", err)
+				}
+			})
+			wg.Go(func() {
+				rsc, err := r1.BlobGet(blobDig512)
+				if err != nil {
+					t.Fatalf("failed to get blob: %v", err)
+				}
+				readBytes, err := io.ReadAll(rsc)
+				if err != nil {
+					t.Errorf("failed to read blob: %v", err)
+				}
+				if !bytes.Equal(readBytes, blobBytes) {
+					t.Errorf("blob bytes mismatch")
+				}
+				err = rsc.Close()
+				if err != nil {
+					t.Errorf("failed to close reader: %v", err)
+				}
+			})
+			wg.Go(func() {
+				_, err := r1.BlobGet(wrongDig)
+				if !errors.Is(err, types.ErrNotFound) {
+					t.Errorf("blob get with wrong digest expected %v, received %v", types.ErrNotFound, err)
+				}
+			})
+			wg.Wait()
 			// tag listing
 			tags := gen1.Tags()
 			tl, err := r1.TagList()
@@ -492,95 +521,103 @@ func TestBackend(t *testing.T) {
 				t.Errorf("tag listing failed: %v", err)
 			}
 			for tag, dig := range tags {
-				expDesc, ok := gen1.Desc(dig)
-				if !ok {
-					t.Fatalf("failed to lookup descriptor in generated data: %v", err)
-				}
-				desc, ok := tl[tag]
-				if !ok {
-					t.Errorf("tag missing: %s", tag)
-					continue
-				}
-				if desc.MediaType != expDesc.MediaType || !desc.Digest.Equal(expDesc.Digest) || desc.Size != expDesc.Size {
-					t.Errorf("tag %s descriptor expected %v, received %v", tag, expDesc, desc)
-				}
+				wg.Go(func() {
+					expDesc, ok := gen1.Desc(dig)
+					if !ok {
+						t.Fatalf("failed to lookup descriptor in generated data: %v", err)
+					}
+					desc, ok := tl[tag]
+					if !ok {
+						t.Errorf("tag missing: %s", tag)
+						return
+					}
+					if desc.MediaType != expDesc.MediaType || !desc.Digest.Equal(expDesc.Digest) || desc.Size != expDesc.Size {
+						t.Errorf("tag %s descriptor expected %v, received %v", tag, expDesc, desc)
+					}
+				})
 			}
+			wg.Wait()
 			// get manifests by digest and tag
 			for step := range gen1.WalkManifests() {
-				desc, err := r1.ManifestHead(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("manifest head failed: %v", err)
-				}
-				if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
-					t.Errorf("manifest head descriptor expected %v, received %v", step.Desc, desc)
-				}
-				desc, rsc, err := r1.ManifestGet(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("manifest get failed: %v", err)
-				}
-				if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
-					t.Errorf("manifest get descriptor expected %v, received %v", step.Desc, desc)
-				}
-				raw, err := io.ReadAll(rsc)
-				if err != nil {
-					t.Errorf("failed to read manifest: %v", err)
-				}
-				if !bytes.Equal(raw, step.Bytes) {
-					t.Errorf("manifest get did not match expected body")
-				}
-				err = rsc.Close()
-				if err != nil {
-					t.Errorf("manifest get reader failed on close: %v", err)
-				}
-				for _, tag := range step.Tags {
-					tagDig, err := r1.TagGet(tag)
+				wg.Go(func() {
+					desc, err := r1.ManifestHead(step.Desc.Digest)
 					if err != nil {
-						t.Errorf("failed to get tag %s: %v", tag, err)
-						continue
+						t.Errorf("manifest head failed: %v", err)
 					}
-					if !tagDig.Equal(step.Desc.Digest) {
-						t.Errorf("tag digest for %s, expected %v, received %v", tag, step.Desc.Digest.String(), tagDig.String())
+					if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
+						t.Errorf("manifest head descriptor expected %v, received %v", step.Desc, desc)
 					}
-				}
-				expReferrers := gen1.Referrers(step.Desc.Digest)
-				rlDesc, rlInd, err := r1.ReferrerList(step.Desc.Digest)
-				if len(expReferrers) == 0 {
-					if len(rlInd.Manifests) > 0 {
-						t.Errorf("expected empty referrers list, received %v", rlInd)
-					}
-				} else {
+					desc, rsc, err := r1.ManifestGet(step.Desc.Digest)
 					if err != nil {
-						t.Errorf("referrers list failed: %v", err)
+						t.Errorf("manifest get failed: %v", err)
 					}
-					for _, desc := range expReferrers {
-						if !slices.ContainsFunc(rlInd.Manifests, func(cur types.Descriptor) bool { return cur.Same(desc) }) {
-							t.Errorf("referrers list missing entry: %v", desc)
+					if desc.MediaType != step.Desc.MediaType || !desc.Digest.Equal(step.Desc.Digest) || desc.Size != step.Desc.Size {
+						t.Errorf("manifest get descriptor expected %v, received %v", step.Desc, desc)
+					}
+					raw, err := io.ReadAll(rsc)
+					if err != nil {
+						t.Errorf("failed to read manifest: %v", err)
+					}
+					if !bytes.Equal(raw, step.Bytes) {
+						t.Errorf("manifest get did not match expected body")
+					}
+					err = rsc.Close()
+					if err != nil {
+						t.Errorf("manifest get reader failed on close: %v", err)
+					}
+					for _, tag := range step.Tags {
+						tagDig, err := r1.TagGet(tag)
+						if err != nil {
+							t.Errorf("failed to get tag %s: %v", tag, err)
+							continue
+						}
+						if !tagDig.Equal(step.Desc.Digest) {
+							t.Errorf("tag digest for %s, expected %v, received %v", tag, step.Desc.Digest.String(), tagDig.String())
 						}
 					}
-					if rlDesc.MediaType != types.MediaTypeOCI1ManifestList || rlDesc.Digest.IsZero() || rlDesc.Size == 0 {
-						t.Errorf("referrers list descriptor missing expected values: %v", rlDesc)
+					expReferrers := gen1.Referrers(step.Desc.Digest)
+					rlDesc, rlInd, err := r1.ReferrerList(step.Desc.Digest)
+					if len(expReferrers) == 0 {
+						if len(rlInd.Manifests) > 0 {
+							t.Errorf("expected empty referrers list, received %v", rlInd)
+						}
+					} else {
+						if err != nil {
+							t.Errorf("referrers list failed: %v", err)
+						}
+						for _, desc := range expReferrers {
+							if !slices.ContainsFunc(rlInd.Manifests, func(cur types.Descriptor) bool { return cur.Same(desc) }) {
+								t.Errorf("referrers list missing entry: %v", desc)
+							}
+						}
+						if rlDesc.MediaType != types.MediaTypeOCI1ManifestList || rlDesc.Digest.IsZero() || rlDesc.Size == 0 {
+							t.Errorf("referrers list descriptor missing expected values: %v", rlDesc)
+						}
 					}
-				}
+				})
 			}
 			// get blobs
 			for step := range gen1.WalkBlobs() {
-				rsc, err := r1.BlobGet(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("failed to get blob %s: %v", step.Desc.Digest.String(), err)
-					continue
-				}
-				raw, err := io.ReadAll(rsc)
-				if err != nil {
-					t.Errorf("failed to ready blob %s: %v", step.Desc.Digest.String(), err)
-				}
-				if !bytes.Equal(raw, step.Bytes) {
-					t.Errorf("blob bytes mismatch for %s", step.Desc.Digest.String())
-				}
-				err = rsc.Close()
-				if err != nil {
-					t.Errorf("failed to close blob reader %s: %v", step.Desc.Digest.String(), err)
-				}
+				wg.Go(func() {
+					rsc, err := r1.BlobGet(step.Desc.Digest)
+					if err != nil {
+						t.Errorf("failed to get blob %s: %v", step.Desc.Digest.String(), err)
+						return
+					}
+					raw, err := io.ReadAll(rsc)
+					if err != nil {
+						t.Errorf("failed to ready blob %s: %v", step.Desc.Digest.String(), err)
+					}
+					if !bytes.Equal(raw, step.Bytes) {
+						t.Errorf("blob bytes mismatch for %s", step.Desc.Digest.String())
+					}
+					err = rsc.Close()
+					if err != nil {
+						t.Errorf("failed to close blob reader %s: %v", step.Desc.Digest.String(), err)
+					}
+				})
 			}
+			wg.Wait()
 			// tag history
 			tag1aDig, ok := gen1.Tag(tag1a)
 			if !ok {
@@ -626,171 +663,210 @@ func TestBackend(t *testing.T) {
 				t.Errorf("tag history for missing tag, expected %v, received %v", types.ErrNotFound, err)
 			}
 			// delete manifest
-			err = r2.ManifestDelete(dig2Ind)
-			if err != nil {
-				t.Errorf("failed to delete %s digest %s: %v", tag2a, dig2Ind.String(), err)
-			}
-			err = r2.ManifestDelete(dig2Ind)
-			if !errors.Is(err, types.ErrNotFound) {
-				t.Errorf("repeat deleting manifest, expected %v, received %v", types.ErrNotFound, err)
-			}
-			err = r2.TagDelete(tag2a)
-			if !errors.Is(err, types.ErrNotFound) {
-				t.Errorf("deleting tag after manifest removed, expected %v, received %v", types.ErrNotFound, err)
-			}
+			wg.Go(func() {
+				err := r2.ManifestDelete(dig2Ind)
+				if err != nil {
+					t.Errorf("failed to delete %s digest %s: %v", tag2a, dig2Ind.String(), err)
+				}
+				err = r2.ManifestDelete(dig2Ind)
+				if !errors.Is(err, types.ErrNotFound) {
+					t.Errorf("repeat deleting manifest, expected %v, received %v", types.ErrNotFound, err)
+				}
+				err = r2.TagDelete(tag2a)
+				if !errors.Is(err, types.ErrNotFound) {
+					t.Errorf("deleting tag after manifest removed, expected %v, received %v", types.ErrNotFound, err)
+				}
+			})
 			// delete tag
-			err = r2.TagDelete(tag2c)
-			if err != nil {
-				t.Errorf("failed to delete %s: %v", tag2c, err)
-			}
-			err = r2.TagDelete(tag2c)
-			if !errors.Is(err, types.ErrNotFound) {
-				t.Errorf("deleting already deleted tag, expected %v, received %v", types.ErrNotFound, err)
-			}
+			wg.Go(func() {
+				err := r2.TagDelete(tag2c)
+				if err != nil {
+					t.Errorf("failed to delete %s: %v", tag2c, err)
+				}
+				err = r2.TagDelete(tag2c)
+				if !errors.Is(err, types.ErrNotFound) {
+					t.Errorf("deleting already deleted tag, expected %v, received %v", types.ErrNotFound, err)
+				}
+			})
 			// blob delete on sample blobs
-			err = r1.BlobDelete(blobDig)
-			if err != nil {
-				t.Errorf("failed to delete blob: %v", err)
-			}
-			_, err = r1.BlobGet(blobDig)
-			if !errors.Is(err, types.ErrNotFound) {
-				t.Fatalf("blob get on deleted blob, expected %v, received %v", types.ErrNotFound, err)
-			}
-			err = r1.BlobDelete(blobDig)
-			if !errors.Is(err, types.ErrNotFound) {
-				t.Fatalf("blob delete on deleted blob, expected %v, received %v", types.ErrNotFound, err)
-			}
-			err = r1.BlobDelete(blobDig512)
-			if err != nil {
-				t.Errorf("failed to delete blob: %v", err)
-			}
-			_, err = r1.BlobGet(blobDig512)
-			if !errors.Is(err, types.ErrNotFound) {
-				t.Fatalf("blob get on deleted blob, expected %v, received %v", types.ErrNotFound, err)
-			}
+			wg.Go(func() {
+				err := r1.BlobDelete(blobDig)
+				if err != nil {
+					t.Errorf("failed to delete blob: %v", err)
+				}
+				_, err = r1.BlobGet(blobDig)
+				if !errors.Is(err, types.ErrNotFound) {
+					t.Fatalf("blob get on deleted blob, expected %v, received %v", types.ErrNotFound, err)
+				}
+				err = r1.BlobDelete(blobDig)
+				if !errors.Is(err, types.ErrNotFound) {
+					t.Fatalf("blob delete on deleted blob, expected %v, received %v", types.ErrNotFound, err)
+				}
+			})
+			wg.Go(func() {
+				err := r1.BlobDelete(blobDig512)
+				if err != nil {
+					t.Errorf("failed to delete blob: %v", err)
+				}
+				_, err = r1.BlobGet(blobDig512)
+				if !errors.Is(err, types.ErrNotFound) {
+					t.Fatalf("blob get on deleted blob, expected %v, received %v", types.ErrNotFound, err)
+				}
+			})
+			wg.Wait()
 			// gc with a cutoff before we pushed anything should not delete anything.
 			// Subtract an extra minute to avoid issues with filesystem timestamp granularity.
 			r1.gc(start.Add(-1 * time.Minute))
 			r2.gc(start.Add(-1 * time.Minute))
 			// verify all manifests in repo1 remain, including artifacts, and that blobs in repo2 remain, excluding artifacts if GC removes them with subject
 			for step := range gen1.WalkManifests() {
-				_, err = r1.ManifestHead(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("expected manifest to exist, manifest head returned %v", err)
-				}
+				wg.Go(func() {
+					_, err := r1.ManifestHead(step.Desc.Digest)
+					if err != nil {
+						t.Errorf("expected manifest to exist, manifest head returned %v", err)
+					}
+				})
 			}
 			for step := range gen1.WalkBlobs() {
-				rsc, err = r1.BlobGet(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("expected blob to exist, blob get returned %v", err)
-				}
-				if rsc != nil {
-					_ = rsc.Close()
-				}
+				wg.Go(func() {
+					rsc, err := r1.BlobGet(step.Desc.Digest)
+					if err != nil {
+						t.Errorf("expected blob to exist, blob get returned %v", err)
+					}
+					if rsc != nil {
+						_ = rsc.Close()
+					}
+				})
 			}
 			for step := range gen1a.WalkManifests() {
-				_, err = r1.ManifestHead(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("expected manifest to exist, manifest head returned %v", err)
-				}
+				wg.Go(func() {
+					_, err := r1.ManifestHead(step.Desc.Digest)
+					if err != nil {
+						t.Errorf("expected manifest to exist, manifest head returned %v", err)
+					}
+				})
 			}
 			for step := range gen1a.WalkBlobs() {
-				rsc, err = r1.BlobGet(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("expected blob to exist, blob get returned %v", err)
-				}
-				if rsc != nil {
-					_ = rsc.Close()
-				}
+				wg.Go(func() {
+					rsc, err := r1.BlobGet(step.Desc.Digest)
+					if err != nil {
+						t.Errorf("expected blob to exist, blob get returned %v", err)
+					}
+					if rsc != nil {
+						_ = rsc.Close()
+					}
+				})
 			}
 			for step := range gen2.WalkBlobs() {
-				rsc, err = r2.BlobGet(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("expected blob to exist, blob get returned %v", err)
-				}
-				if rsc != nil {
-					_ = rsc.Close()
-				}
+				wg.Go(func() {
+					rsc, err := r2.BlobGet(step.Desc.Digest)
+					if err != nil {
+						t.Errorf("expected blob to exist, blob get returned %v", err)
+					}
+					if rsc != nil {
+						_ = rsc.Close()
+					}
+				})
 			}
 			for step := range gen2a.WalkManifests() {
-				_, err = r2.ManifestHead(step.Desc.Digest)
-				// the artifact should remain until a GC after the grace period
-				if !*tc.conf.Storage.GC.ReferrersWithSubj && err != nil {
-					t.Errorf("expected manifest to exist, manifest head returned %v", err)
-				}
-				if *tc.conf.Storage.GC.ReferrersWithSubj && !errors.Is(err, types.ErrNotFound) {
-					t.Errorf("expected manifest to be deleted with subject, manifest head returned %v", err)
-				}
+				wg.Go(func() {
+					_, err := r2.ManifestHead(step.Desc.Digest)
+					// the artifact should remain until a GC after the grace period
+					if !*tc.conf.Storage.GC.ReferrersWithSubj && err != nil {
+						t.Errorf("expected manifest to exist, manifest head returned %v", err)
+					}
+					if *tc.conf.Storage.GC.ReferrersWithSubj && !errors.Is(err, types.ErrNotFound) {
+						t.Errorf("expected manifest to be deleted with subject, manifest head returned %v", err)
+					}
+				})
 			}
+			wg.Wait()
 			// gc with a cutoff in the future should cleanup unreferenced manifests and blobs.
 			r1.gc(start.Add(time.Minute * 5))
 			r2.gc(start.Add(time.Minute * 5))
 			// repo1 should remain (only tag was deleted and recreated)
 			for step := range gen1.WalkManifests() {
-				_, err = r1.ManifestHead(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("expected manifest to exist, manifest head returned %v", err)
-				}
+				wg.Go(func() {
+					_, err := r1.ManifestHead(step.Desc.Digest)
+					if err != nil {
+						t.Errorf("expected manifest to exist, manifest head returned %v", err)
+					}
+				})
 			}
 			for step := range gen1.WalkBlobs() {
-				rsc, err = r1.BlobGet(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("expected blob to exist, blob get returned %v", err)
-				}
-				if rsc != nil {
-					_ = rsc.Close()
-				}
+				wg.Go(func() {
+					rsc, err := r1.BlobGet(step.Desc.Digest)
+					if err != nil {
+						t.Errorf("expected blob to exist, blob get returned %v", err)
+					}
+					if rsc != nil {
+						_ = rsc.Close()
+					}
+				})
 			}
 			for step := range gen1a.WalkManifests() {
-				_, err = r1.ManifestHead(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("expected manifest to exist, manifest head returned %v", err)
-				}
+				wg.Go(func() {
+					_, err := r1.ManifestHead(step.Desc.Digest)
+					if err != nil {
+						t.Errorf("expected manifest to exist, manifest head returned %v", err)
+					}
+				})
 			}
 			for step := range gen1a.WalkBlobs() {
-				rsc, err = r1.BlobGet(step.Desc.Digest)
-				if err != nil {
-					t.Errorf("expected blob to exist, blob get returned %v", err)
-				}
-				if rsc != nil {
-					_ = rsc.Close()
-				}
+				wg.Go(func() {
+					rsc, err := r1.BlobGet(step.Desc.Digest)
+					if err != nil {
+						t.Errorf("expected blob to exist, blob get returned %v", err)
+					}
+					if rsc != nil {
+						_ = rsc.Close()
+					}
+				})
 			}
 			// repo2 should be cleaned, including referrers and tag history
 			for step := range gen2.WalkManifests() {
-				_, err = r2.ManifestHead(step.Desc.Digest)
-				if !errors.Is(err, types.ErrNotFound) {
-					t.Errorf("expected manifest to be gc, expected %v, received %v", types.ErrNotFound, err)
-				} else {
-					t.Logf("manifest was gc as expected")
-				}
+				wg.Go(func() {
+					_, err := r2.ManifestHead(step.Desc.Digest)
+					if !errors.Is(err, types.ErrNotFound) {
+						t.Errorf("expected manifest to be gc, expected %v, received %v", types.ErrNotFound, err)
+					} else {
+						t.Logf("manifest was gc as expected")
+					}
+				})
 			}
 			for step := range gen2.WalkBlobs() {
-				rsc, err = r2.BlobGet(step.Desc.Digest)
-				if !errors.Is(err, types.ErrNotFound) {
-					t.Errorf("expected blob to be gc, expected %v, received %v", types.ErrNotFound, err)
-				} else {
-					t.Logf("blob was gc as expected")
-				}
-				if rsc != nil {
-					_ = rsc.Close()
-				}
+				wg.Go(func() {
+					rsc, err := r2.BlobGet(step.Desc.Digest)
+					if !errors.Is(err, types.ErrNotFound) {
+						t.Errorf("expected blob to be gc, expected %v, received %v", types.ErrNotFound, err)
+					} else {
+						t.Logf("blob was gc as expected")
+					}
+					if rsc != nil {
+						_ = rsc.Close()
+					}
+				})
 			}
 			for step := range gen2a.WalkManifests() {
-				_, err = r2.ManifestHead(step.Desc.Digest)
-				if !errors.Is(err, types.ErrNotFound) {
-					t.Errorf("expected manifest to be gc, expected %v, received %v", types.ErrNotFound, err)
-				}
+				wg.Go(func() {
+					_, err := r2.ManifestHead(step.Desc.Digest)
+					if !errors.Is(err, types.ErrNotFound) {
+						t.Errorf("expected manifest to be gc, expected %v, received %v", types.ErrNotFound, err)
+					}
+				})
 			}
 			for step := range gen2a.WalkBlobs() {
-				rsc, err = r2.BlobGet(step.Desc.Digest)
-				if !errors.Is(err, types.ErrNotFound) {
-					t.Errorf("expected blob to be gc, expected %v, received %v", types.ErrNotFound, err)
-				}
-				if rsc != nil {
-					_ = rsc.Close()
-				}
+				wg.Go(func() {
+					rsc, err := r2.BlobGet(step.Desc.Digest)
+					if !errors.Is(err, types.ErrNotFound) {
+						t.Errorf("expected blob to be gc, expected %v, received %v", types.ErrNotFound, err)
+					}
+					if rsc != nil {
+						_ = rsc.Close()
+					}
+				})
 			}
+			wg.Wait()
 			// TODO: push invalid manifests (missing blobs, invalid url)
 			err = b.Close()
 			if err != nil {
