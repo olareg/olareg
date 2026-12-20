@@ -1,6 +1,6 @@
 # Release Notes
 
-## Release v0.3.0-rc1
+## Release v0.3.0-rc2
 
 Breaking:
 
@@ -19,6 +19,8 @@ Fixes:
 
 - Support ARM and AMD64 variants. ([PR 279][pr-279])
 - Support Windows filesystems. ([PR 282][pr-282])
+- Prevent data races in backend. ([PR 285][pr-285])
+- Deleting a missing manifest returns 404. ([PR 286][pr-286])
 
 Other changes:
 
@@ -37,6 +39,8 @@ Contributors:
 [pr-277]: https://github.com/olareg/olareg/pull/277
 [pr-279]: https://github.com/olareg/olareg/pull/279
 [pr-282]: https://github.com/olareg/olareg/pull/282
+[pr-285]: https://github.com/olareg/olareg/pull/285
+[pr-286]: https://github.com/olareg/olareg/pull/286
 
 ## Release v0.2.2
 
