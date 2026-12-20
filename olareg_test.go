@@ -367,6 +367,28 @@ func TestServer(t *testing.T) {
 					t.Errorf("unexpected response (empty or repo mismatch): %v", tl)
 				}
 			})
+			t.Run("Manifest Rm Missing", func(t *testing.T) {
+				if !tcServer.existing || tcServer.deleteDisabled || tcServer.readOnly {
+					return
+				}
+				t.Parallel()
+				_, err := testClientRun(
+					t, s, "DELETE", "/v2/"+existingRepo+"/manifests/missing", nil,
+					testClientRespStatus(http.StatusNotFound))
+				if err != nil {
+					t.Errorf("deleting missing manifest by tag failed")
+				}
+				digMissing, err := digest.FromString("missing")
+				if err != nil {
+					t.Fatalf("failed to generate digest: %v", err)
+				}
+				_, err = testClientRun(
+					t, s, "DELETE", "/v2/"+existingRepo+"/manifests/"+digMissing.String(), nil,
+					testClientRespStatus(http.StatusNotFound))
+				if err != nil {
+					t.Errorf("deleting missing manifest by digest failed")
+				}
+			})
 			t.Run("Path Traversal Attack", func(t *testing.T) {
 				if !tcServer.existing {
 					return

@@ -49,7 +49,11 @@ func (s *Server) manifestDelete(repoStr, arg string) http.HandlerFunc {
 		}
 		if types.RefTagRE.MatchString(arg) {
 			err = repo.TagDelete(arg)
-			if err != nil && !errors.Is(err, types.ErrNotFound) {
+			if errors.Is(err, types.ErrNotFound) {
+				w.WriteHeader(http.StatusNotFound)
+				_ = types.ErrRespJSON(w, types.ErrInfoManifestUnknown("tag was not found in repository"))
+				return
+			} else if err != nil {
 				w.WriteHeader(http.StatusInternalServerError)
 				s.log.Debug("failed to delete tag", "err", err, "repo", repoStr, "arg", arg)
 				return
@@ -63,7 +67,11 @@ func (s *Server) manifestDelete(repoStr, arg string) http.HandlerFunc {
 				return
 			}
 			err = repo.ManifestDelete(dig)
-			if err != nil && !errors.Is(err, types.ErrNotFound) {
+			if errors.Is(err, types.ErrNotFound) {
+				w.WriteHeader(http.StatusNotFound)
+				_ = types.ErrRespJSON(w, types.ErrInfoManifestUnknown("tag or digest was not found in repository"))
+				return
+			} else if err != nil {
 				w.WriteHeader(http.StatusInternalServerError)
 				s.log.Debug("failed to delete manifest", "err", err, "repo", repoStr, "arg", arg)
 				return
