@@ -1,6 +1,6 @@
 # Release Notes
 
-## Release v0.3.0-rc2
+## Release v0.3.0
 
 Breaking:
 
