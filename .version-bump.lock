@@ -19,7 +19,7 @@
 {"name":"gha-uses-commit","key":"https://github.com/docker/setup-buildx-action.git:v4.4.1","version":"f87e5991a6d7451dcb8d9637bfbc97413f497069"}
 {"name":"gha-uses-commit","key":"https://github.com/regclient/actions.git:main","version":"1516fd3e2a1a415d6617e139f0b07a490db3bd9c"}
 {"name":"gha-uses-commit","key":"https://github.com/sigstore/cosign-installer.git:v4.1.4","version":"881c63bd87e38389154debd8331404ce7ca8a3ab"}
-{"name":"gha-uses-commit","key":"https://github.com/softprops/action-gh-release.git:v3.1.0","version":"b8fc24e13ab96efed5a0dd7ec0e96411a26065e3"}
+{"name":"gha-uses-commit","key":"https://github.com/softprops/action-gh-release.git:v3.1.1","version":"4b16ca36ffa01f3b44351ceb81325d21f48602d5"}
 {"name":"gha-uses-semver","key":"https://github.com/actions/checkout.git","version":"v7.0.1"}
 {"name":"gha-uses-semver","key":"https://github.com/actions/setup-go.git","version":"v7.1.0"}
 {"name":"gha-uses-semver","key":"https://github.com/actions/stale.git","version":"v11.0.0"}
@@ -29,14 +29,14 @@
 {"name":"gha-uses-semver","key":"https://github.com/docker/login-action.git","version":"v4.8.0"}
 {"name":"gha-uses-semver","key":"https://github.com/docker/setup-buildx-action.git","version":"v4.4.1"}
 {"name":"gha-uses-semver","key":"https://github.com/sigstore/cosign-installer.git","version":"v4.1.4"}
-{"name":"gha-uses-semver","key":"https://github.com/softprops/action-gh-release.git","version":"v3.1.0"}
+{"name":"gha-uses-semver","key":"https://github.com/softprops/action-gh-release.git","version":"v3.1.1"}
 {"name":"go-mod-golang-release","key":"golang-oldest","version":"1.26.0"}
 {"name":"makefile-go-vulncheck","key":"https://go.googlesource.com/vuln.git","version":"v1.11.0"}
 {"name":"makefile-gofumpt","key":"https://github.com/mvdan/gofumpt.git","version":"v0.12.0"}
 {"name":"makefile-gomajor","key":"https://github.com/icholy/gomajor.git","version":"v0.15.0"}
-{"name":"makefile-gosec","key":"https://github.com/securego/gosec.git","version":"v2.30.0"}
+{"name":"makefile-gosec","key":"https://github.com/securego/gosec.git","version":"v2.31.0"}
 {"name":"makefile-markdown-lint","key":"docker.io/davidanson/markdownlint-cli2","version":"v0.25.0"}
-{"name":"makefile-osv-scanner","key":"https://github.com/google/osv-scanner.git","version":"v2.8.0"}
+{"name":"makefile-osv-scanner","key":"https://github.com/google/osv-scanner.git","version":"v2.8.1"}
 {"name":"makefile-staticcheck","key":"https://github.com/dominikh/go-tools.git","version":"v0.8.2"}
 {"name":"makefile-syft-container-digest","key":"anchore/syft:v1.58.0","version":"sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03"}
 {"name":"makefile-syft-container-tag","key":"anchore/syft","version":"v1.58.0"}

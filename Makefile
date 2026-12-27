@@ -46,9 +46,9 @@ endif
 MARKDOWN_LINT_VER?=v0.25.0
 GOFUMPT_VER?=v0.12.0
 GOMAJOR_VER?=v0.15.0
-GOSEC_VER?=v2.30.0
+GOSEC_VER?=v2.31.0
 GO_VULNCHECK_VER?=v1.11.0
-OSV_SCANNER_VER?=v2.8.0
+OSV_SCANNER_VER?=v2.8.1
 SYFT?=$(shell command -v syft 2>/dev/null)
 SYFT_CMD_VER:=$(shell [ -x "$(SYFT)" ] && echo "v$$($(SYFT) version | awk '/^Version: / {print $$2}')" || echo "0")
 SYFT_VERSION?=v1.58.0
